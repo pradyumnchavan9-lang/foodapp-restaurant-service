@@ -14,6 +14,7 @@ import com.food_app.restaurant_service.model.Restaurant;
 import com.food_app.restaurant_service.model.User;
 import com.food_app.restaurant_service.repository.AddressRepository;
 import com.food_app.restaurant_service.repository.RestaurantRepository;
+import com.food_app.restaurant_service.repository.UserRepository;
 import jakarta.transaction.Transactional;
 import org.springframework.stereotype.Service;
 
@@ -28,15 +29,17 @@ public class RestaurantService {
     private final AddressRepository addressRepository;
     private final AddressMapper addressMapper;
     private final RestaurantMapper restaurantMapper;
+    private final UserRepository userRepository;
 
     public RestaurantService(AuthService authService, RestaurantRepository restaurantRepository,
                              AddressRepository addressRepository, AddressMapper addressMapper,
-                             RestaurantMapper restaurantMapper) {
+                             RestaurantMapper restaurantMapper, UserRepository userRepository) {
         this.authService = authService;
         this.restaurantRepository = restaurantRepository;
         this.addressRepository = addressRepository;
         this.addressMapper = addressMapper;
         this.restaurantMapper = restaurantMapper;
+        this.userRepository = userRepository;
 
     }
 
