@@ -11,11 +11,13 @@ import com.food_app.restaurant_service.mapper.RestaurantMapper;
 import com.food_app.restaurant_service.mapper.UserMapper;
 import com.food_app.restaurant_service.model.Address;
 import com.food_app.restaurant_service.model.Restaurant;
+import com.food_app.restaurant_service.model.RestaurantCreatedEvent;
 import com.food_app.restaurant_service.model.User;
 import com.food_app.restaurant_service.repository.AddressRepository;
 import com.food_app.restaurant_service.repository.RestaurantRepository;
 import com.food_app.restaurant_service.repository.UserRepository;
 import jakarta.transaction.Transactional;
+import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
@@ -29,17 +31,20 @@ public class RestaurantService {
     private final AddressRepository addressRepository;
     private final AddressMapper addressMapper;
     private final RestaurantMapper restaurantMapper;
+    private final KafkaTemplate<String, RestaurantCreatedEvent> kafkaTemplate;
     private final UserRepository userRepository;
 
     public RestaurantService(AuthService authService, RestaurantRepository restaurantRepository,
                              AddressRepository addressRepository, AddressMapper addressMapper,
-                             RestaurantMapper restaurantMapper, UserRepository userRepository) {
+                             RestaurantMapper restaurantMapper, UserRepository userRepository,
+                             KafkaTemplate<String, RestaurantCreatedEvent> kafkaTemplate) {
         this.authService = authService;
         this.restaurantRepository = restaurantRepository;
         this.addressRepository = addressRepository;
         this.addressMapper = addressMapper;
         this.restaurantMapper = restaurantMapper;
         this.userRepository = userRepository;
+        this.kafkaTemplate = kafkaTemplate;
 
     }
 
@@ -58,6 +63,12 @@ public class RestaurantService {
         User user = authService.getLoggedInUser(email);
         restaurant.setUser(user);
         restaurantRepository.save(restaurant);
+
+        //Publish to Kafka
+        RestaurantCreatedEvent restaurantCreatedEvent = new RestaurantCreatedEvent();
+        restaurantCreatedEvent.setId(restaurant.getId());
+        restaurantCreatedEvent.setName(restaurant.getName());
+        kafkaTemplate.send("restaurant-created",  restaurantCreatedEvent);
 
         return restaurantMapper.restaurantToRestaurantResponse(restaurant, user, address);
     }
