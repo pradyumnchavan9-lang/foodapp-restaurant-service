@@ -9,10 +9,12 @@ import com.food_app.restaurant_service.exception.RestaurantNotFoundException;
 import com.food_app.restaurant_service.exception.UnauthorizedException;
 import com.food_app.restaurant_service.mapper.MenuItemMapper;
 import com.food_app.restaurant_service.model.MenuItem;
+import com.food_app.restaurant_service.model.MenuItemCreatedEvent;
 import com.food_app.restaurant_service.model.Restaurant;
 import com.food_app.restaurant_service.model.User;
 import com.food_app.restaurant_service.repository.MenuItemRepository;
 import com.food_app.restaurant_service.repository.RestaurantRepository;
+import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
@@ -27,14 +29,16 @@ public class MenuItemService {
     private final AuthService authService;
     private final MenuItemRepository menuItemRepository;
     private final RedisService  redisService;
+    private final KafkaTemplate<String, MenuItemCreatedEvent> kafkaTemplate;
     public MenuItemService(RestaurantRepository restaurantRepository, AuthService authService,
                            MenuItemMapper menuItemMapper, MenuItemRepository menuItemRepository,
-                           RedisService redisService) {
+                           RedisService redisService, KafkaTemplate<String, MenuItemCreatedEvent> kafkaTemplate) {
         this.restaurantRepository = restaurantRepository;
         this.menuItemMapper = menuItemMapper;
         this.authService = authService;
         this.menuItemRepository = menuItemRepository;
         this.redisService = redisService;
+        this.kafkaTemplate = kafkaTemplate;
     }
 
     //create item or add item
@@ -46,6 +50,15 @@ public class MenuItemService {
             MenuItem menuItem = menuItemMapper.menuItemRequestToMenuItem(menuItemRequest, restaurant);
             redisService.deleteByPattern(menuItem.getRestaurant().getId() + ":menu*");
             menuItemRepository.save(menuItem);
+
+            //Publish to kafka
+            MenuItemCreatedEvent menuItemCreated = new MenuItemCreatedEvent();
+            menuItemCreated.setId(menuItem.getId());
+            menuItemCreated.setRestaurantId(restaurantId);
+            menuItemCreated.setName(menuItem.getName());
+            menuItemCreated.setPrice(menuItem.getPrice());
+            kafkaTemplate.send("menuItemCreated", menuItemCreated);
+
             return menuItemMapper.menuItemToMenuItemResponse(menuItem, restaurant);
         }else{
             throw new UnauthorizedException("Only Owner can add Item");
